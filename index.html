@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Fragmentación de Memoria</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <span class="header-title">Simulador de Fragmentación de Memoria</span>
+    <div class="header-actions">
+      <button class="btn btn-green" id="btnAutoSim">▶ Auto</button>
+      <button class="btn btn-orange" id="btnAddRandom">+ Aleatorio</button>
+      <button class="btn btn-blue" id="btnReset">↺ Reiniciar</button>
+      <button class="btn btn-red" id="btnRemoveRandom">− Quitar</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="main">
+      <!-- ADD PROCESS -->
+      <div class="section">
+        <div class="section-label">Agregar Proceso</div>
+        <div class="add-row">
+          <div class="field-group">
+            <label>ID / Nombre</label>
+            <input type="text" id="procName" placeholder="Ej: Chrome" maxlength="16">
+          </div>
+          <div class="field-group">
+            <label>Llegada</label>
+            <input type="number" id="procArrival" value="0" min="0">
+          </div>
+          <div class="field-group">
+            <label>Tamaño (MB)</label>
+            <input type="number" id="procSize" value="256" min="1" max="8192">
+          </div>
+          <div class="field-group" style="margin-top:auto;">
+            <button class="btn btn-blue" id="btnAdd">+ Agregar</button>
+          </div>
+          <div class="field-group" style="margin-top:auto;">
+            <label style="font-size:10px;color:var(--text2);">Cargar CSV</label>
+            <label class="btn btn-orange" style="cursor:pointer;margin-top:0;">
+              📂 CSV <input type="file" id="csvInput" accept=".csv,.txt" style="display:none;">
+            </label>
+          </div>
+          <div class="field-group">
+            <label>Particiones fijas</label>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input type="number" id="fixedCount" value="8" min="1" max="128" style="width:58px;">
+              <span style="font-size:13px;color:var(--text3);">×</span>
+              <input type="number" id="fixedSize" value="1024" min="1" max="32768" style="width:78px;">
+              <button class="btn btn-green" id="btnToggleFixed" style="padding:6px 10px;font-size:12px;">Activar</button>
+            </div>
+            <span style="font-size:11px;color:var(--text3);">Total = particiones × tamaño</span>
+          </div>
+          <div class="field-group">
+            <label>Memoria total (MB)</label>
+            <input type="number" id="totalMemInput" value="8192" min="64" max="32768" step="64" style="width:90px;">
+          </div>
+          <div class="field-group" style="margin-top:auto;">
+            <button class="btn btn-orange" id="btnChangeTotal">↺ Cambiar</button>
+          </div>
+        </div>
+        <div class="algo-row" style="margin-top:10px;">
+          <div class="field-group">
+            <label>Algoritmo</label>
+            <select id="algorithm">
+              <option value="firstFit">First Fit (Primer ajuste)</option>
+              <option value="bestFit">Best Fit (Mejor ajuste)</option>
+              <option value="worstFit">Worst Fit (Peor ajuste)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Quitar proceso</label>
+            <div style="display:flex;gap:6px;">
+              <select id="procIdRemove" style="width:180px;"><option value="">-- Seleccionar --</option></select>
+              <button class="btn btn-red" id="btnRemove">Quitar</button>
+            </div>
+          </div>
+          <div class="field-group" style="margin-top:auto;">
+            <button class="btn btn-green btn-auto" id="btnOccupyHole">Ocupar Hueco</button>
+          </div>
+          <div class="speed-row" style="margin-top:0;">
+            <span style="font-size:11px;color:var(--text2);">Velocidad:</span>
+            <input type="range" id="speedSlider" min="1" max="10" value="5">
+            <span id="speedLabel" style="font-size:11px;font-weight:600;color:var(--text);">5s</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MEMORY BAR -->
+      <div class="gantt-section">
+        <div class="gantt-label">Visualización de Memoria RAM <span style="font-weight:400;color:var(--text3);font-size:9px;">· Click en bloques para seleccionar</span></div>
+        <div class="gantt-bar-wrap">
+          <div class="gantt-bar" id="memoryBar"></div>
+          <div class="ruler" id="ruler"></div>
+        </div>
+        <div style="margin-top:6px;font-size:10px;color:var(--text3);">Bloques de color = Procesos · Rayado oscuro = Huecos libres · Pasa el cursor para detalles</div>
+      </div>
+
+      <!-- PROCESS TABLE -->
+      <div class="section" style="flex:1;overflow:auto;">
+        <div class="section-label">Tabla de Procesos</div>
+        <div class="table-wrap">
+          <table class="proc-table">
+            <thead><tr><th>Proceso</th><th>Tamaño</th><th>Posición</th><th>Inicio</th><th>Fin</th><th>Acción</th></tr></thead>
+            <tbody id="procTableBody"><tr><td colspan="6" style="color:var(--text3);text-align:center;padding:18px;">Sin procesos en memoria</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Resultados</div>
+        <div class="stat-block">
+          <div class="stat-key" style="font-size:11px;margin-bottom:4px;">Memoria usada</div>
+          <div class="stat-big t-blue" id="sUsed">0</div>
+          <div class="stat-unit">MB utilizados</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-key" style="font-size:11px;margin-bottom:4px;">Memoria libre</div>
+          <div class="stat-big t-green" id="sFree">8192</div>
+          <div class="stat-unit">MB disponibles</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-key" style="font-size:11px;margin-bottom:4px;">Fragmentación</div>
+          <div class="stat-big t-orange" id="sFrag">0%</div>
+          <div class="stat-unit">fragmentación externa</div>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Detalles</div>
+        <div class="stat-row"><span class="stat-key">Algoritmo</span><span class="stat-val t-blue" id="dAlgo">First Fit</span></div>
+        <div class="stat-row"><span class="stat-key">Total RAM</span><span class="stat-val" id="dTotal">8192 MB</span></div>
+        <div class="stat-row"><span class="stat-key">Particiones</span><span class="stat-val" id="dPartitions">N/A</span></div>
+        <div class="stat-row"><span class="stat-key">Procesos</span><span class="stat-val" id="dProcs">0</span></div>
+        <div class="stat-row"><span class="stat-key">Huecos</span><span class="stat-val t-orange" id="dHoles">1</span></div>
+        <div class="stat-row"><span class="stat-key">Hueco máx.</span><span class="stat-val" id="dMaxHole">8192 MB</span></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Huecos Libres</div>
+        <div id="holesList"><span style="font-size:11px;color:var(--green);">Hueco único: 8192 MB</span></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Bitácora</div>
+        <div class="log-wrap" id="logWrap">
+          <div class="log-entry log-info">[inicio] Simulador listo. 8192 MB libres.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="script.js"> </script>
+</body>
+</html>
